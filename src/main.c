@@ -10,11 +10,13 @@ void display_init_pins();
 void display_init_timer();
 void display_print(const uint16_t message[]);
 uint32_t key_pop();
-void autotest();
-void game();
+//void autotest();
+//void game();
 
 extern char font[]; // Font mapping for 7-segment display
 
+
+#define KEYPAD_TEST
 int main()
 {
     // Configures our microcontroller to 
@@ -25,6 +27,7 @@ int main()
     // Keep this commented out until you need it
     // since it adds a lot of time to the upload process.
 
+    #ifdef KEYPAD_TEST
     keypad_init_pins();
     keypad_init_timer();
 
@@ -50,7 +53,7 @@ int main()
         else if (keyevent != 0)
             printf("Released: %c\n", c);
     }
-
+    #endif
     for(;;);
     return 0;
 }

@@ -3,8 +3,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "pico/stdlib.h"
-#include "game.h"
-#include "audio.h"
+
 
 #define INITIAL_BALANCE 20
 typedef enum{
