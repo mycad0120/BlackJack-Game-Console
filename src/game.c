@@ -204,7 +204,7 @@ void dealer_turn(){
     random_cards(&dealer_cards[1]);
     cards_count_dealer = 2;   
     
-    sum_dealer_cards = dealer_cards[0] + dealer_cards[1];
+    sum_dealer_cards = dealer_cards[0].num + dealer_cards[1].num;
 
     if(sum_dealer_cards <= 16){
         hit_move(&dealer_cards);
