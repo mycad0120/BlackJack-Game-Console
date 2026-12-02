@@ -31,6 +31,12 @@ int bet = 0;
 int valid=0;
 int round_end = 0;
 
+int sum_dealer_cards = 0;
+int sum_player_cards = 0;
+
+//player win: 1; player lose: -1; push: 2
+int result = 0;
+
 //start game
 void init_game(){
     game_state = MAKE_BET;
@@ -107,7 +113,7 @@ void start_round(char key){
     while(valid == 0){
         player_turn(key, valid);
     }
-    
+
     
 
     
@@ -123,9 +129,36 @@ void hit_move(cards * new){
 
 // stand
 void stand_move(){
+//reveal the dealer's other card, display, TO DO
+
 
 }
 
+void compare_cards(){
+    int len_player_cards = 0;
+    int len_dealer_cards = 0;
+    len_player_cards = sizeof(player_cards) / sizeof(player_cards[0]);
+    len_dealer_cards = sizeof(dealer_cards) / sizeof(dealer_cards[0]);
+
+    for(int i=0; i<len_player_cards; i++){
+        sum_player_cards += player_cards[i].num;
+    }
+
+    for(int i=0; i<len_dealer_cards; i++){
+        sum_dealer_cards += dealer_cards[i].num;
+    }
+
+    if(sum_player_cards > 21){
+        result = -1;
+    }
+    else if (sum_dealer_cards == sum_player_cards){
+        result = 2; //push
+    }
+    //Can we simplify the rule? when both have 21, it's just push no matter Ace or not?
+    else if (sum_player_cards > sum_dealer_cards){
+        result = 1;
+    }
+}
 //player input to stand/hit...
 void player_turn(char key, int valid){
     
@@ -142,6 +175,7 @@ void player_turn(char key, int valid){
     }
     else if(key == 'B'){
         valid=1;
+        stand_move();
         printf("Pressed: STAND\n");
     }
     else if(key == 'C'){
@@ -166,8 +200,27 @@ void player_turn(char key, int valid){
     }
 }
 
-
 void dealer_turn(){
+    random_cards(&dealer_cards[0]);
+    random_cards(&dealer_cards[1]);
+    cards_count_dealer = 2;   
+    
+    sum_dealer_cards = dealer_cards[0] + dealer_cards[1];
 
+    if(sum_dealer_cards <= 16){
+        hit_move(&dealer_cards);
+        return;
+    }
+    else{
+        stand_move(&dealer_cards);
+        return;
+    }
+
+}
+
+void end_round(){
+    if(result != 0){
+
+    }
 }
 
