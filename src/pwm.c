@@ -2,7 +2,7 @@
 #include "hardware/pwm.h"
 #include "hardware/clocks.h"
 
-typedef struct {uint16_t freq; uint16_t time} sound;
+typedef struct {uint16_t freq; uint16_t time;} sound;
 
 sound blackjack[] = {{523,100},{659,100},{784,100},{1047,100},{784,100},{1047,300}};
 sound round_win[] =  {{523,100},{659,100},{784,100},{1047,250}};
