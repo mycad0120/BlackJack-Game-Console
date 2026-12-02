@@ -1,31 +1,51 @@
 #include <stdio.h>
-#include <string.h>
-#include "pico/stdlib.h"
-#include "hardware/timer.h"
-#include "hardware/irq.h"
+#include "keypad.c"
+#include "joystick.c"
+#include "pwm.c"
 
-void keypad_init_pins();
-void keypad_init_timer();
-void display_init_pins();
-void display_init_timer();
-void display_print(const uint16_t message[]);
-uint32_t key_pop();
-//void autotest();
-//void game();
-
-extern char font[]; // Font mapping for 7-segment display
-
-
+// When testing joystick
+#define JOYSTICK
+// When testing keypad
 #define KEYPAD_TEST
-int main()
-{
-    // Configures our microcontroller to 
-    // communicate over UART through the TX/RX pins
-    stdio_init_all();
 
-    // Uncomment when you need to run autotest.
-    // Keep this commented out until you need it
-    // since it adds a lot of time to the upload process.
+int main() {
+    stdio_init_all();
+    sleep_ms(2000);
+
+    #ifdef JOYSTICK
+    joy_init();
+
+    for(;;) {
+        // Display joystick X and Y values to check the movement limits
+        printf("X = %4d, Y = %4d\n", read_axis(ADC_JOY_X), read_axis(ADC_JOY_Y));
+
+        // Direction prints only once per push
+        int dir = joy_get_direction();
+
+        if (dir == DIR_LEFT) {
+            printf("LEFT\n");
+        }
+
+        if (dir == DIR_RIGHT) {
+            printf("RIGHT\n");
+        }
+
+        if (dir == DIR_UP) {
+            printf("UP\n");
+        }
+
+        if (dir == DIR_DOWN) {
+            printf("DOWN\n");
+        }
+
+        // Button prints only once per press
+        if (joy_sw_pressed()) {
+            printf("BUTTON PRESSED\n");
+        }
+
+        sleep_ms(50);
+    }
+    #endif
 
     #ifdef KEYPAD_TEST
     keypad_init_pins();
@@ -54,6 +74,7 @@ int main()
             printf("Released: %c\n", c);
     }
     #endif
+    
     for(;;);
     return 0;
 }
