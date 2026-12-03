@@ -7,6 +7,14 @@
 
 uint8_t buf[CARD_BYTES];
 
+extern char font[];
+
+static struct repeating_timer sound_timer;
+
+static bool sound_timer_cb(struct repeating_timer *t){
+    sound_update();
+    return true;
+}
 // When testing joystick
 //#define JOYSTICK_TEST
 // When testing keypad
@@ -22,6 +30,7 @@ int main() {
     keypad_init_pins();
     keypad_init_timer();
     setup_pin();
+    add_repeating_timer_ms(5, sound_timer_cb, NULL, &sound_timer);
     init_game();
 
     #ifdef JOYSTICK_TEST
@@ -111,18 +120,21 @@ int main() {
     #endif
 
     #ifdef GAME_TEST
-    while(true){
-        sound_update();
-        switch (game_state){
+    
+    while (true) {
+        //sound_update();
+
+        switch (game_state) {
             case MAKE_BET:
-            case PLAYER_TURN:{
+            case PLAYER_TURN: {
                 uint32_t keyevent = key_pop();
-                if (keyevent & (1 << 8)){
+
+                if (keyevent & (1 << 8)) {
                     char key = (char)(keyevent & 0xFF);
-                    if(game_state == MAKE_BET){
+
+                    if (game_state == MAKE_BET) {
                         betting(key);
-                    }
-                    else{
+                    } else {
                         player_turn(key);
                     }
                 }
@@ -131,14 +143,17 @@ int main() {
             case DEALER_TURN:
                 dealer_turn();
                 break;
+
             case ROUND_OVER:
                 end_round();
                 break;
+
             case GAME_OVER:
                 end_game();
                 break;
-        }  
+        }
     }
+
     #endif
     return 0;
 }
