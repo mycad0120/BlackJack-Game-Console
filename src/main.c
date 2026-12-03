@@ -3,6 +3,7 @@
 #include "joystick.c"
 #include "pwm.c"
 #include "game.c"
+#include "vga.c"
 
 // When testing joystick
 //#define JOYSTICK_TEST
@@ -13,6 +14,8 @@
 
 int main() {
     stdio_init_all();
+    vga_init();
+    vga_test();
     sleep_ms(2000);
     keypad_init_pins();
     keypad_init_timer();

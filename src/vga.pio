@@ -1,0 +1,58 @@
+; VGA 640x480 @ ~60 Hz on the RP2350, three state machines in one PIO block.
+; System clock must be 150 MHz.
+;
+;   hsync : clock 25 MHz (1 cycle = 1 VGA pixel), drives HSYNC, raises IRQ 0 once per line
+;   vsync : counts those lines, drives VSYNC, raises IRQ 1 on each of the 480 visible lines
+;   rgb   : clock 150 MHz, waits for IRQ 1, then sends 320 pixels (12 cycles = 2 VGA pixels each)
+;
+; Line  (pixels): 640 visible + 16 front porch + 96 sync + 48 back porch = 800
+; Frame (lines) : 480 visible + 10 front porch +  2 sync + 33 back porch = 525
+; Both sync pulses are active low.
+
+.program vga_hsync
+    pull block                  ; OSR = 655 (visible + front porch - 1), sent once by C
+.wrap_target
+    mov x, osr                  ; last cycle of the back porch
+visible:
+    jmp x-- visible             ; 656 cycles, HSYNC high
+    set pins, 0 [31]            ; 96 cycles, HSYNC low
+    set pins, 0 [31]
+    set pins, 0 [31]
+    set pins, 1 [31]            ; back porch, HSYNC high
+    set pins, 1 [13]
+    irq 0                       ; a new line is about to start
+.wrap
+
+.program vga_vsync
+    pull block                  ; OSR = 479 (visible lines - 1), sent once by C
+.wrap_target
+    mov x, osr
+visible_lines:
+    wait 1 irq 0
+    irq 1                       ; tell the rgb machine to draw this line
+    jmp x-- visible_lines
+    set y, 9
+front_porch:                    ; 10 lines
+    wait 1 irq 0
+    jmp y-- front_porch
+    wait 1 irq 0
+    set pins, 0                 ; VSYNC low for 2 lines
+    wait 1 irq 0
+    wait 1 irq 0
+    set pins, 1
+    set y, 31
+back_porch:                     ; 32 waits here + the line that ended the pulse = 33 lines
+    wait 1 irq 0
+    jmp y-- back_porch
+.wrap
+
+.program vga_rgb
+    out y, 32                   ; y = 319 (pixels per line - 1), first FIFO word sent by C
+.wrap_target
+    mov pins, null              ; the screen must be black outside the visible area
+    mov x, y
+    wait 1 irq 1 [8]            ; the delay lines pixel 0 up with the end of the back porch
+pixel:
+    out pins, 8 [10]            ; one RGB332 byte, autopull refills from DMA
+    jmp x-- pixel
+.wrap
