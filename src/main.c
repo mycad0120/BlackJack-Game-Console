@@ -2,15 +2,20 @@
 #include "keypad.c"
 #include "joystick.c"
 #include "pwm.c"
+#include "game.c"
 
 // When testing joystick
-#define JOYSTICK
+//#define JOYSTICK
 // When testing keypad
-#define KEYPAD_TEST
+//#define KEYPAD_TEST
 
 int main() {
     stdio_init_all();
     sleep_ms(2000);
+    keypad_init_pins();
+    keypad_init_timer();
+    setup_pin();
+    init_game();
 
     #ifdef JOYSTICK
     joy_init();
@@ -45,12 +50,8 @@ int main() {
 
         sleep_ms(50);
     }
-    #endif
 
-    #ifdef KEYPAD_TEST
-    keypad_init_pins();
-    keypad_init_timer();
-
+    #elif defined(KEYPAD_TEST)
     for (;;) {
         uint32_t keyevent = key_pop();
         char c = (char)(keyevent & 0xFF);
@@ -73,8 +74,38 @@ int main() {
         else if (keyevent != 0)
             printf("Released: %c\n", c);
     }
+    #else
+    while(true){
+        sound_update();
+        switch (game_state){
+            case MAKE_BET:
+            case PLAYER_TURN:{
+                uint32_t keyevent = key_pop();
+                if (keyevent & (1 << 8)){
+                    char key = (char)(keyevent & 0xFF);
+                    if(game_state == MAKE_BET){
+                        betting(key);
+                    }
+                    else{
+                        player_turn(key);
+                    }
+                }
+                break;
+            }
+            case DEALER_TURN:
+                dealer_turn();
+                break;
+            case ROUND_OVER:
+                end_round();
+                break;
+            case GAME_OVER:
+                end_game();
+                
+                break;
+        }
+       
+    }
+
     #endif
-    
-    for(;;);
     return 0;
 }
