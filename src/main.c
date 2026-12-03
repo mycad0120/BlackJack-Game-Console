@@ -2,9 +2,8 @@
 #include "keypad.c"
 #include "joystick.c"
 #include "pwm.c"
-#include "sdcard.c"
+#include "sdcard.h"
 #include "game.c"
-#include "vga.c"
 
 uint8_t buf[CARD_BYTES];
 
@@ -13,14 +12,12 @@ uint8_t buf[CARD_BYTES];
 // When testing keypad
 //#define KEYPAD_TEST
 // When testing SD card
-// #define SD_TEST
+//#define SD_TEST
 // When testing game
 #define GAME_TEST
 
 int main() {
     stdio_init_all();
-    vga_init();
-    vga_test();
     sleep_ms(2000);
     keypad_init_pins();
     keypad_init_timer();
