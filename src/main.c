@@ -5,9 +5,11 @@
 #include "game.c"
 
 // When testing joystick
-//#define JOYSTICK
+//#define JOYSTICK_TEST
 // When testing keypad
 //#define KEYPAD_TEST
+// When testing game
+#define GAME_TEST
 
 int main() {
     stdio_init_all();
@@ -17,7 +19,7 @@ int main() {
     setup_pin();
     init_game();
 
-    #ifdef JOYSTICK
+    #ifdef JOYSTICK_TEST
     joy_init();
 
     for(;;) {
@@ -50,8 +52,9 @@ int main() {
 
         sleep_ms(50);
     }
+    #endif
 
-    #elif defined(KEYPAD_TEST)
+    #ifdef KEYPAD_TEST
     for (;;) {
         uint32_t keyevent = key_pop();
         char c = (char)(keyevent & 0xFF);
@@ -74,7 +77,9 @@ int main() {
         else if (keyevent != 0)
             printf("Released: %c\n", c);
     }
-    #else
+    #endif
+
+    #ifdef GAME_TEST
     while(true){
         sound_update();
         switch (game_state){
@@ -100,12 +105,9 @@ int main() {
                 break;
             case GAME_OVER:
                 end_game();
-                
                 break;
-        }
-       
+        }  
     }
-
     #endif
     return 0;
 }
