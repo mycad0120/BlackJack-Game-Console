@@ -1,7 +1,9 @@
+#include <stdio.h>
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "hardware/gpio.h"
 #include "ff.h"
+#include "sdcard.h"
 
 // SPI0
 #define PIN_SD_MISO 4
