@@ -2,6 +2,7 @@
 #include "hardware/pwm.h"
 #include "hardware/clocks.h"
 
+#define CALC_LENGTH(arr) (sizeof(arr) / sizeof(arr[0])) 
 typedef struct {uint16_t freq; uint16_t time;} sound;
 
 sound blackjack[] = {{523,100},{659,100},{784,100},{1047,100},{784,100},{1047,300}};
@@ -43,7 +44,7 @@ uint8_t idx = 0;
 uint8_t current_len = 0;
 absolute_time_t end_time;
 
-void play_sound(sound *notes, uint8_t len){
+void play_sound(const sound *notes, uint8_t len){
     if(!notes || len == 0){
         return;
     }
