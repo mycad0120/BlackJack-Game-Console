@@ -3,7 +3,8 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "pico/stdlib.h"
-#include "pwm.c"
+#include "pwm.h"
+#include "keypad.h"
 
 
 #define INITIAL_BALANCE 20
@@ -103,6 +104,10 @@ void start_round(){
     cards_count_dealer += 2;
     play_sound(deal, CALC_LENGTH(deal));
     
+    printf("Player cards: %d %d, Sum: %d\n", player_cards[0].num, player_cards[1].num, player_cards[0].num+player_cards[1].num);
+    printf("Dealer cards: %d %d, Sum: %d\n", dealer_cards[0].num, dealer_cards[1].num, dealer_cards[0].num+dealer_cards[1].num);
+    printf("Press A (HIT), B (STAND), C (DOUBLE) or D (SPLIT), then # to confirm\n");
+
     game_state = PLAYER_TURN;
     
 }
@@ -120,10 +125,13 @@ void betting(char key){
     else if (key == '#'){
         if(bet <= 0){
             printf("Bet cannot be 0 or lower.\n");
+            bet = 0;
             return;
         }
         else if (bet <5){
             printf("Bet cannot be less than 5.\n");
+            bet = 0;
+            return;
         }
         else if (bet > balance){
             printf("You don't have enough balance to bet, try again.\n");
@@ -131,7 +139,7 @@ void betting(char key){
         }
         else{
             balance = balance - bet;
-            printf("Final Bet: %d\nCurrent Blance: %d", bet, balance);
+            printf("Final Bet: %d Current Blance: %d\n", bet, balance);
             start_round();
         }
     }
@@ -156,20 +164,22 @@ void stand_move(){
 }
 
 void end_round(){
-    printf("Player Sum: %d\nDealer Sum: %d", sum_player_cards, sum_dealer_cards);
+    printf("Player Sum: %d\nDealer Sum: %d\n", sum_player_cards, sum_dealer_cards);
     if(result == -1){
-        printf("Dealer Won");
+        printf("Dealer Won\n");
     }
     else if(result == 1){
-        printf("Player Won");
+        printf("Player Won\n");
         balance += bet * 2;
     }
     else if(result == 2){
-        printf("Tied");
+        printf("Tied\n");
         //does the balance change when it's a tie????????
         balance += bet;
     }
 
+    printf("Current Balance: %d\n", balance);
+    
     if(balance >=100){
         game_result = 1;
         game_state = GAME_OVER;
@@ -199,11 +209,13 @@ void end_round(){
 
 void end_game(){
     if(game_result == 1){
-        printf("You won the game!");
+        printf("You won the game!\n");
     }
     else if(game_result == -1){
-        printf("You lost the game!");
+        printf("You lost the game!\n");
     }
+    game_result = 0;
+    init_game();
 }
 
 void compare_cards(){
@@ -276,6 +288,13 @@ void player_turn(char key){
 
             printf("Confirmed: HIT\n");
             compare_cards();
+            printf("Player cards:");
+
+            for(int i = 0; i < cards_count_player; i++) printf(" %d", player_cards[i].num);
+            printf(", Sum: %d\n", sum_player_cards);
+            printf("Dealer cards:");
+            for(int i = 0; i < cards_count_dealer; i++) printf(" %d", dealer_cards[i].num);
+            printf(", Sum: %d\n", sum_dealer_cards);
 
             if(sum_player_cards > 21){
                 result = -1;

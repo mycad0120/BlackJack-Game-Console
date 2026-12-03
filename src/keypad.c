@@ -32,6 +32,7 @@ void keypad_init_pins() {
     for(int i=5; i<9;i++){
         gpio_set_dir(i, 0);
         gpio_set_function(i, 5);
+        gpio_pull_down(i);
     }
     //columns output 9-12
     for(int i=9; i<13;i++){
@@ -113,6 +114,7 @@ void keypad_isr() {
 
 void keypad_init_timer() {
     //enabling interrupt for alarm 0
+
     hw_set_bits(&timer_hw->inte, 1u << 0);
     // when timer - alarm 0 happens go to keypad_drive_column
     irq_set_exclusive_handler(TIMER0_IRQ_0, keypad_drive_column);
@@ -122,7 +124,6 @@ void keypad_init_timer() {
 
     uint64_t target0 = timer_hw->timerawl + 1000000;
     timer_hw->alarm[0] = (uint32_t) target0;
-
 
     hw_set_bits(&timer_hw->inte, 1u << 1);
     // Set irq handler for alarm irq
