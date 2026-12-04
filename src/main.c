@@ -1,9 +1,13 @@
 #include <stdio.h>
-#include "keypad.c"
-#include "joystick.c"
-#include "pwm.c"
+#include <string.h>
+#include "pico/stdlib.h"
+#include "keypad.h"
+#include "joystick.h"
+#include "pwm.h"
 #include "sdcard.h"
-#include "game.c"
+#include "game.h"
+#include "hardware/timer.h"
+#include "hardware/irq.h"
 
 uint8_t buf[CARD_BYTES];
 
