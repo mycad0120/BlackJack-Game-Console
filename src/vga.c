@@ -55,10 +55,10 @@ typedef struct {
     bool menu_hint;           // show "* MENU" at the top
 } vga_table_t;
 
-// CARD IMAGES plug in here. Point this at a function that returns the 56x80 RGB565 pixels
-// (the CARDxx.RAW layout) of a card ALREADY IN RAM, or NULL. It is called while drawing,
-// so it must not read the SD card. With NULL a plain stand-in card is drawn.
-const uint8_t *(*vga_card_pixels)(int card) = NULL;
+// CARD IMAGES: returns the 56x80 RGB565 pixels (the CARDxx.RAW layout) of a card, or NULL
+// to draw a plain stand-in card. vga_sd_card reads them from the SD card.
+static const uint8_t *vga_sd_card(int card);        // further down
+const uint8_t *(*vga_card_pixels)(int card) = vga_sd_card;
 
 // Optional function to run once per animation frame, e.g. vga_each_frame = sound_update;
 void (*vga_each_frame)(void) = NULL;
@@ -336,6 +336,65 @@ static void vga_card(int x, int y, int card, int width) {
     }
 }
 
+/* ================= card images from the SD card ================= */
+
+// in sdcard.c
+extern char sd_status[];
+int sd_mount(void);
+int sd_load_card(int num, uint8_t *buf);
+
+// All 53 cards do not fit in RAM, so the ones in use are kept here
+#define CARD_SLOTS  16                          // 16 x 8960 bytes = 140 KB
+
+static uint8_t slot_pixels[CARD_SLOTS][CARD_W * CARD_H * 2];
+static int slot_card[CARD_SLOTS];               // card number + 1, 0 = empty
+static uint32_t slot_used[CARD_SLOTS];          // last screen this card was drawn on
+static uint32_t screen_number = 2;
+static bool card_missing[CARD_BACK + 1];        // file could not be read
+static bool sd_down = false;                    // card could not be mounted
+
+// Try the SD card again for anything that failed before
+static void vga_card_retry(void) {
+    memset(card_missing, 0, sizeof(card_missing));
+    sd_down = false;
+}
+
+// Pixels of one card, read from the SD card the first time. NULL = draw the stand-in.
+static const uint8_t *vga_sd_card(int card) {
+    int oldest = 0;
+    for (int i = 0; i < CARD_SLOTS; i++) {
+        if (slot_card[i] == card + 1) {
+            slot_used[i] = screen_number;
+            return slot_pixels[i];
+        }
+        if (slot_used[i] < slot_used[oldest]) {
+            oldest = i;
+        }
+    }
+
+    // Not in RAM. Never replace a card that is on the screen right now.
+    if (sd_down || card_missing[card] || slot_used[oldest] + 1 >= screen_number) {
+        return NULL;
+    }
+
+    slot_card[oldest] = 0;
+    if (!sd_load_card(card, slot_pixels[oldest])) {
+        if (!sd_mount()) {                      // mount again, then one more try
+            sd_down = true;
+            printf("%s\n", sd_status);
+            return NULL;
+        }
+        if (!sd_load_card(card, slot_pixels[oldest])) {
+            card_missing[card] = true;
+            printf("%s\n", sd_status);
+            return NULL;
+        }
+    }
+    slot_card[oldest] = card + 1;
+    slot_used[oldest] = screen_number;
+    return slot_pixels[oldest];
+}
+
 /* ================= blackjack screen ================= */
 
 #define DECK_X    256
@@ -395,6 +454,7 @@ static void vga_draw_table(const vga_table_t *t, int skip_hand, int skip_card) {
     char line[24];
     bool split = t->hand[HAND_SPLIT].count > 0;
 
+    screen_number++;
     vga_rect(0, 0, VGA_WIDTH, VGA_HEIGHT, COL_TABLE);
 
     snprintf(line, sizeof(line), "BALANCE: %d", t->balance);
@@ -550,6 +610,7 @@ void game_screen_reset(void) {
     in_round = false;
     second_hand_started = false;
     idle_message = BET_PROMPT;
+    vga_card_retry();
 }
 
 // The start menu and in-game menu. selected = -1 for none; info and message may be NULL
