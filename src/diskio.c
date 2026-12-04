@@ -34,8 +34,9 @@ void spi_clear_rxfifo(spi_inst_t *s) {
 // reading the value from the SPI_DR and returning that value.
 uint8_t sdcard_write(uint8_t b)
 {
-    spi_write_blocking(sd, &b, 1);
-    return (uint8_t)spi_get_hw(sd)->dr;
+    uint8_t r = 0xFF;
+    spi_write_read_blocking(sd, &b, &r, 1);
+    return r;
 }
 
 // uint8_t sdcard_read(void)
@@ -132,6 +133,7 @@ int sdcard_writeblock(const BYTE buffer[], int len)
 /*-----------------------------------------------------------------------*/
 
 static DSTATUS sdcard_status = STA_NOINIT;
+static int card_is_sdhc = 1;
 
 DSTATUS disk_initialize (
 	BYTE pdrv				/* Physical drive nmuber to identify the drive */
@@ -175,6 +177,7 @@ DSTATUS disk_initialize (
     enable_sdcard();
     value = sdcard_cmd(58, 0x00000000, 0x01); // get OCR [expect 0x00]
     value = sdcard_r3(); // read OCR value [expect 0xc0ff8000]
+    card_is_sdhc = (value >> 30) & 1; // bit 30 of the OCR is 1 for SDHC cards
     disable_sdcard();
 
     enable_sdcard();
@@ -231,7 +234,8 @@ DRESULT disk_read (
     enable_sdcard();
     for(int c=0; c<count; c++) {
         BYTE *p = &buffer[512 * c];
-        value = sdcard_cmd(17, sector+c, 0x01);
+        uint32_t addr = card_is_sdhc ? (sector + c) : (sector + c) * 512;
+        value = sdcard_cmd(17, addr, 0x01);
         if (value != 0) {
             status = RES_ERROR;
             break;
@@ -270,7 +274,8 @@ DRESULT disk_write (
     enable_sdcard();
     for(int c=0; c<count; c++) {
         const BYTE *p = &buffer[512 * c];
-        value = sdcard_cmd(24, sector+c, 0x01);
+        uint32_t addr = card_is_sdhc ? (sector + c) : (sector + c) * 512;
+        value = sdcard_cmd(24, addr, 0x01);
         if (value != 0) {
             status = RES_ERROR;
             break;

@@ -5,16 +5,10 @@
 #include "pico/stdlib.h"
 #include "pwm.h"
 #include "keypad.h"
+#include "game.h"
 
 
 #define INITIAL_BALANCE 20
-typedef enum{
-    MAKE_BET,
-    PLAYER_TURN,
-    DEALER_TURN,
-    ROUND_OVER,
-    GAME_OVER
-} game_states;
 
 typedef struct {int num; int type;} cards;
 
