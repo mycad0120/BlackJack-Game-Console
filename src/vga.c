@@ -8,20 +8,25 @@
 #include "hardware/clocks.h"
 #include "vga.pio.h"
 
-#define VGA_PIN_RGB    13   // GP13..GP20
-#define VGA_PIN_HSYNC  27
-#define VGA_PIN_VSYNC  28
+// Pins match the schematic. 16-bit colour (RGB565) on GP13..GP28:
+//   GP13..GP17 = B0..B4,  GP18..GP23 = G0..G5,  GP24..GP28 = R0..R4
+#define VGA_PIN_RGB    13
+#define VGA_RGB_PINS   16
+#define VGA_PIN_HSYNC  29
+#define VGA_PIN_VSYNC  30
+// 12 mA made the monitor lose the picture on the card table. If it still blinks, try _2MA.
+#define VGA_DRIVE      GPIO_DRIVE_STRENGTH_4MA
 
 #define VGA_WIDTH   320
 #define VGA_HEIGHT  240
 
-// 0-255 red, green, blue -> one byte (3 bits red, 3 green, 2 blue)
-#define RGB332(r, g, b) ((uint8_t)(((r) & 0xE0) | (((g) & 0xE0) >> 3) | (((b) & 0xC0) >> 6)))
-#define COL_TABLE    RGB332(0, 128, 32)     // same green as make_cards.py
-#define COL_BLACK    RGB332(0, 0, 0)
-#define COL_WHITE    RGB332(255, 255, 255)
-#define COL_YELLOW   RGB332(255, 255, 0)
-#define COL_BLUE     RGB332(0, 0, 192)
+// 0-255 red, green, blue -> 16 bits (5 bits red, 6 green, 5 blue)
+#define RGB565(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
+#define COL_TABLE    RGB565(0, 128, 32)     // same green as make_cards.py
+#define COL_BLACK    RGB565(0, 0, 0)
+#define COL_WHITE    RGB565(255, 255, 255)
+#define COL_YELLOW   RGB565(255, 255, 0)
+#define COL_BLUE     RGB565(0, 0, 192)
 
 #define CARD_W     56
 #define CARD_H     80
@@ -64,14 +69,14 @@ void (*vga_each_frame)(void) = NULL;
 
 #define VGA_LINES        480
 #define PIXEL_CLOCK_HZ   25000000
-#define WORDS_PER_LINE   (VGA_WIDTH / 4)
+#define WORDS_PER_LINE   (VGA_WIDTH / 2)
 
-// Two framebuffers: one is on screen while we draw into the other (2 x 76,800 bytes)
-static uint8_t vga_frames[2][VGA_WIDTH * VGA_HEIGHT] __attribute__((aligned(4)));
+// Two framebuffers: one is on screen while we draw into the other (2 x 153,600 bytes)
+static uint16_t vga_frames[2][VGA_WIDTH * VGA_HEIGHT] __attribute__((aligned(4)));
 
 // For each vga_frames, the start address of all 480 VGA lines. Every vga_frames row
 // appears twice (240 -> 480). The final NULL ends the frame and raises the interrupt.
-static const uint8_t *vga_lines[2][VGA_LINES + 1];
+static const uint16_t *vga_lines[2][VGA_LINES + 1];
 
 static int vga_data_chan;
 static int vga_ctrl_chan;
@@ -117,15 +122,15 @@ static void vga_init_pio(PIO pio, uint sm_h, uint sm_v, uint sm_rgb) {
 
     // RGB
     c = vga_rgb_program_get_default_config(off_rgb);
-    sm_config_set_out_pins(&c, VGA_PIN_RGB, 8);
-    sm_config_set_out_shift(&c, true, true, 32);    // shift right, autopull every 4 pixels
+    sm_config_set_out_pins(&c, VGA_PIN_RGB, VGA_RGB_PINS);
+    sm_config_set_out_shift(&c, true, true, 32);    // shift right, autopull every 2 pixels
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
-    for (uint pin = VGA_PIN_RGB; pin < VGA_PIN_RGB + 8; pin++) {
+    for (uint pin = VGA_PIN_RGB; pin < VGA_PIN_RGB + VGA_RGB_PINS; pin++) {
         pio_gpio_init(pio, pin);
-        gpio_set_drive_strength(pin, GPIO_DRIVE_STRENGTH_12MA);
+        gpio_set_drive_strength(pin, VGA_DRIVE);
     }
     pio_sm_init(pio, sm_rgb, off_rgb, &c);
-    pio_sm_set_consecutive_pindirs(pio, sm_rgb, VGA_PIN_RGB, 8, true);
+    pio_sm_set_consecutive_pindirs(pio, sm_rgb, VGA_PIN_RGB, VGA_RGB_PINS, true);
 
     // Loop counts used by the PIO programs
     pio_sm_put_blocking(pio, sm_h, 640 + 16 - 1);
@@ -249,7 +254,7 @@ static const uint8_t font5x7[59][7] = {
     {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, // 'Z'
 };
 
-static uint8_t *vga_buffer(void) {
+static uint16_t *vga_buffer(void) {
     return vga_frames[vga_front ^ 1];        // the hidden buffer
 }
 
@@ -265,13 +270,13 @@ static void vga_swap(void) {
     }
 }
 
-static void vga_pixel(int x, int y, uint8_t color) {
+static void vga_pixel(int x, int y, uint16_t color) {
     if (x >= 0 && x < VGA_WIDTH && y >= 0 && y < VGA_HEIGHT) {
         vga_buffer()[y * VGA_WIDTH + x] = color;
     }
 }
 
-static void vga_rect(int x, int y, int w, int h, uint8_t color) {
+static void vga_rect(int x, int y, int w, int h, uint16_t color) {
     for (int row = y; row < y + h; row++) {
         for (int column = x; column < x + w; column++) {
             vga_pixel(column, row, color);
@@ -284,7 +289,7 @@ static int vga_text_width(const char *s, int scale) {
 }
 
 // Capital letters, digits and punctuation; lower case is converted
-static void vga_text(int x, int y, const char *s, uint8_t color, int scale) {
+static void vga_text(int x, int y, const char *s, uint16_t color, int scale) {
     for (; *s; s++, x += 6 * scale) {
         int c = (*s >= 'a' && *s <= 'z') ? *s - 32 : *s;
         if (c < 32 || c > 90) {
@@ -310,8 +315,7 @@ static void vga_card(int x, int y, int card, int width) {
             for (int column = 0; column < width; column++) {
                 int i = 2 * (row * CARD_W + column * CARD_W / width);
                 uint16_t p = (uint16_t)(img[i] | (img[i + 1] << 8));      // RGB565
-                vga_pixel(left + column, y + row,
-                          (uint8_t)(((p >> 8) & 0xE0) | ((p >> 6) & 0x1C) | ((p >> 3) & 0x03)));
+                vga_pixel(left + column, y + row, p);
             }
         }
         return;
@@ -381,7 +385,7 @@ static void vga_card_spot(const vga_table_t *t, int hand, int i, int *x, int *y)
     *y = (hand == HAND_DEALER) ? DECK_Y : 138;
 }
 
-static void vga_centered(int cx, int y, const char *s, uint8_t color, int scale) {
+static void vga_centered(int cx, int y, const char *s, uint16_t color, int scale) {
     vga_text(cx - vga_text_width(s, scale) / 2, y, s, color, scale);
 }
 
@@ -390,7 +394,7 @@ static void vga_draw_table(const vga_table_t *t, int skip_hand, int skip_card) {
     char line[24];
     bool split = t->hand[HAND_SPLIT].count > 0;
 
-    memset(vga_buffer(), COL_TABLE, VGA_WIDTH * VGA_HEIGHT);
+    vga_rect(0, 0, VGA_WIDTH, VGA_HEIGHT, COL_TABLE);
 
     snprintf(line, sizeof(line), "BALANCE: %d", t->balance);
     vga_text(6, 3, line, COL_WHITE, 1);
@@ -489,7 +493,7 @@ void vga_test(void) {
     // 8 colour bars for 5 seconds
     for (int i = 0; i < 8; i++) {
         vga_rect(i * 40, 0, 40, VGA_HEIGHT,
-                 RGB332((i & 4) ? 255 : 0, (i & 2) ? 255 : 0, (i & 1) ? 255 : 0));
+                 RGB565((i & 4) ? 255 : 0, (i & 2) ? 255 : 0, (i & 1) ? 255 : 0));
     }
     vga_swap();
     sleep_ms(5000);
@@ -513,3 +517,108 @@ void vga_test(void) {
 }
 
 #pragma GCC pop_options
+
+/* ================= connects game.c to the screen ================= */
+
+#include "game.h"
+
+// These live in game.c
+typedef struct { int num; int type; } game_card_t;
+extern game_card_t player_cards[], dealer_cards[], split_card;
+extern int cards_count_player, cards_count_dealer;
+extern int balance, bet, split, current_hand, split_sum, result, game_result;
+extern char player_choice;
+
+static int vga_card_id(game_card_t c) {
+    return (c.type - 1) * 13 + (c.num - 1);
+}
+
+// Call this every time round the game loop. It animates whatever changed since last time.
+void game_screen_update(void) {
+    static vga_table_t t;
+    static bool in_round = false;
+    static bool second_hand_started = false;
+    static const char *idle_message = "BET (MIN 5), THEN #";
+    bool playing = (game_state == PLAYER_TURN || game_state == DEALER_TURN ||
+                    game_state == ROUND_OVER);
+
+    t.balance = balance;
+    t.message = NULL;
+    t.menu_count = 0;
+
+    if (playing) {
+        t.bet = bet;
+        if (!in_round) {                                  // new round: opening deal
+            memset(t.hand, 0, sizeof(t.hand));
+            t.active_hand = HAND_PLAYER;
+            in_round = true;
+            second_hand_started = false;
+            vga_deal_card(&t, HAND_PLAYER, vga_card_id(player_cards[0]), true);
+            vga_deal_card(&t, HAND_DEALER, vga_card_id(dealer_cards[0]), true);
+            vga_deal_card(&t, HAND_PLAYER, vga_card_id(player_cards[1]), true);
+            vga_deal_card(&t, HAND_DEALER, CARD_BACK, false);
+        }
+
+        if (split && t.hand[HAND_SPLIT].count == 0) {     // the player just split
+            t.hand[HAND_SPLIT].card[0] = vga_card_id(split_card);
+            t.hand[HAND_SPLIT].count = 1;
+            t.hand[HAND_PLAYER].count = 1;
+        }
+        if (split && current_hand == 2 && !second_hand_started) {
+            // if hand 1 went bust, game.c has already moved on: show its last card first
+            if (vga_hand_total(&t.hand[HAND_PLAYER]) != split_sum) {
+                vga_deal_card(&t, HAND_PLAYER,
+                              vga_card_id(player_cards[t.hand[HAND_PLAYER].count]), true);
+            }
+            second_hand_started = true;
+        }
+
+        int hand = (split && current_hand == 2) ? HAND_SPLIT : HAND_PLAYER;
+        t.active_hand = hand;
+        while (t.hand[hand].count < cards_count_player && t.hand[hand].count < MAX_HAND) {
+            vga_deal_card(&t, hand, vga_card_id(player_cards[t.hand[hand].count]), true);
+        }
+
+        if (game_state != PLAYER_TURN) {                  // dealer shows the hidden card
+            if (t.hand[HAND_DEALER].card[1] == CARD_BACK) {
+                vga_flip_card(&t, HAND_DEALER, 1, vga_card_id(dealer_cards[1]));
+            }
+            while (t.hand[HAND_DEALER].count < cards_count_dealer &&
+                   t.hand[HAND_DEALER].count < MAX_HAND) {
+                vga_deal_card(&t, HAND_DEALER,
+                              vga_card_id(dealer_cards[t.hand[HAND_DEALER].count]), true);
+            }
+        } else {
+            t.menu[0] = "A HIT";
+            t.menu[1] = "B STAND";
+            t.menu[2] = "C DOUBLE";
+            t.menu[3] = "D SPLIT";
+            t.menu_count = 4;
+            t.menu_selected = player_choice ? player_choice - 'A' : -1;
+            t.message = player_choice ? "PRESS # TO CONFIRM" : NULL;
+        }
+    } else if (in_round) {                                // the round just finished
+        in_round = false;
+        t.bet = bet;
+        t.active_hand = -1;                               // no hand is being played now
+        if (game_state == GAME_OVER) {
+            idle_message = (game_result == 1) ? "YOU WON THE GAME!" : "GAME OVER";
+        } else {
+            idle_message = (result == 1) ? "YOU WIN" : (result == -1) ? "DEALER WINS" : "PUSH";
+        }
+        t.message = idle_message;
+    } else {                                              // typing a bet
+        t.bet = bet;
+        if (bet > 0) {
+            memset(t.hand, 0, sizeof(t.hand));
+            idle_message = "BET (MIN 5), THEN #";
+        }
+        t.message = (bet > balance) ? "TOO HIGH: PRESS *" : idle_message;
+    }
+
+    // pause so the final cards can be seen before the result appears
+    vga_show(&t);
+    if (game_state == ROUND_OVER) {
+        sleep_ms(1500);
+    }
+}

@@ -109,7 +109,7 @@ static const uint16_t vga_rgb_program_instructions[] = {
     0xa003, //  1: mov    pins, null
     0xa022, //  2: mov    x, y
     0x28c1, //  3: wait   1 irq, 1               [8]
-    0x6a08, //  4: out    pins, 8                [10]
+    0x6a10, //  4: out    pins, 16               [10]
     0x0044, //  5: jmp    x--, 4
             //     .wrap
 };

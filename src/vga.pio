@@ -3,7 +3,7 @@
 ;
 ;   hsync : clock 25 MHz (1 cycle = 1 VGA pixel), drives HSYNC, raises IRQ 0 once per line
 ;   vsync : counts those lines, drives VSYNC, raises IRQ 1 on each of the 480 visible lines
-;   rgb   : clock 150 MHz, waits for IRQ 1, then sends 320 pixels (12 cycles = 2 VGA pixels each)
+;   rgb   : clock 150 MHz, waits for IRQ 1, then sends 320 pixels (12 cycles = 2 VGA pixels each, 16 colour pins)
 ;
 ; Line  (pixels): 640 visible + 16 front porch + 96 sync + 48 back porch = 800
 ; Frame (lines) : 480 visible + 10 front porch +  2 sync + 33 back porch = 525
@@ -53,6 +53,6 @@ back_porch:                     ; 32 waits here + the line that ended the pulse 
     mov x, y
     wait 1 irq 1 [8]            ; the delay lines pixel 0 up with the end of the back porch
 pixel:
-    out pins, 8 [10]            ; one RGB332 byte, autopull refills from DMA
+    out pins, 16 [10]           ; one RGB565 pixel, autopull refills from DMA
     jmp x-- pixel
 .wrap
