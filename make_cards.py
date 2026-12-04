@@ -49,9 +49,9 @@ def to_bytes(path):
     return bytes(data)
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--cards", required=True, help="folder with the card PNGs")
-parser.add_argument("--out", default="cards_folder", help="folder for the .RAW files")
-parser.add_argument("--back", default="red", choices=["red", "blue"], help="card back colour")
+parser.add_argument("--cards", required=True, help="Folder with the card PNGs")
+parser.add_argument("--out", default="cards_folder", help="Folder for the .RAW files. Name should be 8 characters or fewer.")
+parser.add_argument("--back", default="red", choices=["red", "blue"], help="Card back colour")
 args = parser.parse_args()
 
 os.makedirs(args.out, exist_ok=True)

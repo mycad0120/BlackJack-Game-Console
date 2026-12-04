@@ -5,6 +5,7 @@
 #include "hardware/irq.h"
 #include "hardware/structs/timer.h"
 #include "hardware/structs/sio.h"
+#include "keypad.h"
 
 // Global column variable
 int col = -1;
