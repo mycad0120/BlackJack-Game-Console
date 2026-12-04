@@ -1,4 +1,3 @@
-
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "ff.h"			/* Obtains integer types */
@@ -133,7 +132,7 @@ int sdcard_writeblock(const BYTE buffer[], int len)
 /*-----------------------------------------------------------------------*/
 
 static DSTATUS sdcard_status = STA_NOINIT;
-static int card_is_sdhc = 1;
+static int card_is_sdhc = 1;    // 1 = sector addressing (SDHC), 0 = byte addressing (2 GB and under)
 
 DSTATUS disk_initialize (
 	BYTE pdrv				/* Physical drive nmuber to identify the drive */
@@ -177,7 +176,7 @@ DSTATUS disk_initialize (
     enable_sdcard();
     value = sdcard_cmd(58, 0x00000000, 0x01); // get OCR [expect 0x00]
     value = sdcard_r3(); // read OCR value [expect 0xc0ff8000]
-    card_is_sdhc = (value >> 30) & 1; // bit 30 of the OCR is 1 for SDHC cards
+    card_is_sdhc = (value >> 30) & 1;         // bit 30 of the OCR is 1 for SDHC cards
     disable_sdcard();
 
     enable_sdcard();
@@ -333,4 +332,3 @@ DRESULT disk_ioctl (
 	}
 	return res;
 }
-
