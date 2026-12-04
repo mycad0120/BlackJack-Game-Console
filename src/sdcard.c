@@ -177,5 +177,5 @@ int sd_load_points(int *points, int *round) {
 int sd_delete_save() {
     FRESULT fr = f_unlink("SAVE.TXT");
     snprintf(sd_status, sizeof sd_status, "SD: SAVE FILE DELETED");
-    return fr == FR_OK;
+    return (fr == FR_OK);
 }
