@@ -4,7 +4,7 @@
 #include "hardware/clocks.h"
 #include "pwm.h"
 
-#define AUDIO_PIN 15
+#define AUDIO_PIN 3
 const sound blackjack[] = {{523,100},{659,100},{784,100},{1047,100},{784,100},{1047,300}};
 const sound round_win[] =  {{523,100},{659,100},{784,100},{1047,250}};
 const sound round_lose[] = {{392,150},{330,150},{262,350}};

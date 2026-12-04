@@ -55,10 +55,13 @@ void init_game(){
     game_result = 0;
     
     srand(time_us_32());
+    printf("\n========================================\n");
+    printf("               NEW GAME\n");
+    printf("========================================\n");
     printf("Game Start\n");
-    printf("Initial Balance: %d\n", INITIAL_BALANCE);
+    
+    printf("Initial Balance: %d ", INITIAL_BALANCE);
     printf("Enter your bet and press # to confirm: \n");
-
 }
 
 //generate random cards
@@ -123,6 +126,7 @@ void start_round(){
     result = 0;
     player_choice = '\0';
     
+
     random_cards(&player_cards[0]);
     random_cards(&player_cards[1]);
     cards_count_player += 2;
@@ -254,6 +258,9 @@ void end_round(){
         else{
             play_sound(push, CALC_LENGTH(push));
         }
+        printf("\n----------------------------------------\n");
+        printf("               NEW ROUND\n");
+        printf("----------------------------------------\n");
         printf("Enter your bet and press # to confirm\n");
     }
     else{
@@ -261,6 +268,8 @@ void end_round(){
         game_state = GAME_OVER;
         play_sound(game_lose, CALC_LENGTH(game_lose));
     }
+
+    
     
 }
 
