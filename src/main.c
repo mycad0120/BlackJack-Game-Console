@@ -24,9 +24,9 @@ static bool sound_timer_cb(struct repeating_timer *t){
 // When testing keypad
 //#define KEYPAD_TEST
 // When testing SD card
-//#define SD_TEST
+#define SD_TEST
 // When testing game
-#define GAME_TEST
+//#define GAME_TEST
 
 int main() {
     stdio_init_all();
@@ -99,8 +99,7 @@ int main() {
 
     #ifdef SD_TEST
     int count = 0;
-    for(;;) {
-        count++;        
+    for(;;) {        
         printf("\n--- Test run %d ---\n", count);
         printf("1. Mount: %d (%s)\n", sd_mount(), sd_status);
         
@@ -115,6 +114,7 @@ int main() {
 
         printf("5. Delete save: %d (%s)\n", sd_delete_save(), sd_status);
         printf("Done.\n");
+        count++;
 
         sleep_ms(2000);
     }
