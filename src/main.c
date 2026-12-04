@@ -9,8 +9,10 @@
 #include "hardware/timer.h"
 #include "hardware/irq.h"
 
+// in vga.c
 void vga_init(void);
-void vga_test(void);
+void game_screen_update(void);
+
 
 uint8_t buf[CARD_BYTES];
 
@@ -27,17 +29,13 @@ static bool sound_timer_cb(struct repeating_timer *t){
 // When testing keypad
 //#define KEYPAD_TEST
 // When testing SD card
-#define SD_TEST
+//#define SD_TEST
 // When testing game
-//#define GAME_TEST
+#define GAME_TEST
 
 int main() {
     stdio_init_all();
-    vga_init();           
-    for (int n = 1; ; n++) {          // temporary VGA test
-        printf("VGA demo %d\n", n);
-        vga_test();
-    }
+    vga_init();
     sleep_ms(2000);
     keypad_init_pins();
     keypad_init_timer();
@@ -131,7 +129,7 @@ int main() {
     #ifdef GAME_TEST
     
     while (true) {
-        //sound_update();
+        game_screen_update();
 
         switch (game_state) {
             case MAKE_BET:
