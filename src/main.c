@@ -12,6 +12,12 @@
 // in vga.c
 void vga_init(void);
 void game_screen_update(void);
+// in menu.c
+void menu_run(bool in_game);
+void menu_round_finished(void);
+// in game.c
+extern int bet;
+extern char player_choice;
 
 
 uint8_t buf[CARD_BYTES];
@@ -36,12 +42,11 @@ static bool sound_timer_cb(struct repeating_timer *t){
 int main() {
     stdio_init_all();
     vga_init();
-    sleep_ms(2000);
+    sleep_ms(100);                      // short, so the menu appears right away
     keypad_init_pins();
     keypad_init_timer();
     setup_pin();
     add_repeating_timer_ms(5, sound_timer_cb, NULL, &sound_timer);
-    init_game();
 
     #ifdef JOYSTICK_TEST
     joy_init();
@@ -127,7 +132,8 @@ int main() {
     #endif
 
     #ifdef GAME_TEST
-    
+    menu_run(false);                    // start menu: new game or resume
+
     while (true) {
         game_screen_update();
 
@@ -139,7 +145,12 @@ int main() {
                 if (keyevent & (1 << 8)) {
                     char key = (char)(keyevent & 0xFF);
 
-                    if (game_state == MAKE_BET) {
+                    // * with nothing typed or selected opens the menu
+                    bool nothing_entered = (game_state == MAKE_BET) ? (bet == 0)
+                                                                    : (player_choice == '\0');
+                    if (key == '*' && nothing_entered) {
+                        menu_run(true);
+                    } else if (game_state == MAKE_BET) {
                         betting(key);
                     } else {
                         player_turn(key);
@@ -153,15 +164,18 @@ int main() {
 
             case ROUND_OVER:
                 end_round();
+                menu_round_finished();     // progress that SAVE GAME keeps
                 break;
 
-            case GAME_OVER:
+            case GAME_OVER: {
                 end_game();
-                while(true){
-                    sound_update();
-                    tight_loop_contents();
-                }
+                uint32_t keyevent;
+                do {                            // wait for #
+                    keyevent = key_pop();
+                } while (!(keyevent & (1 << 8)) || (char)(keyevent & 0xFF) != '#');
+                menu_run(false);                // start another game
                 break;
+            }
         }
     }
 

@@ -52,6 +52,7 @@ typedef struct {
     const char *menu[4];      // joystick options along the bottom
     int menu_count;           // 0 = no menu
     int menu_selected;
+    bool menu_hint;           // show "* MENU" at the top
 } vga_table_t;
 
 // CARD IMAGES plug in here. Point this at a function that returns the 56x80 RGB565 pixels
@@ -201,11 +202,11 @@ static const uint8_t font5x7[59][7] = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // '%'
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // '&'
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // '''
-    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // '('
-    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // ')'
+    {0x02,0x04,0x08,0x08,0x08,0x04,0x02}, // '('
+    {0x08,0x04,0x02,0x02,0x02,0x04,0x08}, // ')'
     {0x00,0x04,0x15,0x0E,0x15,0x04,0x00}, // '*'
     {0x00,0x04,0x04,0x1F,0x04,0x04,0x00}, // '+'
-    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // ','
+    {0x00,0x00,0x00,0x00,0x0C,0x04,0x08}, // ','
     {0x00,0x00,0x00,0x1F,0x00,0x00,0x00}, // '-'
     {0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}, // '.'
     {0x01,0x01,0x02,0x04,0x08,0x10,0x10}, // '/'
@@ -400,6 +401,9 @@ static void vga_draw_table(const vga_table_t *t, int skip_hand, int skip_card) {
     vga_text(6, 3, line, COL_WHITE, 1);
     snprintf(line, sizeof(line), "BET: %d", t->bet);
     vga_text(VGA_WIDTH - vga_text_width(line, 1) - 6, 3, line, COL_YELLOW, 1);
+    if (t->menu_hint) {
+        vga_centered(VGA_WIDTH / 2, 3, "* MENU", COL_WHITE, 1);
+    }
     vga_card(DECK_X, DECK_Y, CARD_BACK, CARD_W);
 
     for (int h = 0; h < 3; h++) {
@@ -533,18 +537,56 @@ static int vga_card_id(game_card_t c) {
     return (c.type - 1) * 13 + (c.num - 1);
 }
 
+#define BET_PROMPT "BET (MIN 5), THEN #"
+
+static vga_table_t t;                       // what the game screen currently shows
+static bool in_round = false;
+static bool second_hand_started = false;
+static const char *idle_message = BET_PROMPT;
+
+// Clears the table (new game)
+void game_screen_reset(void) {
+    memset(&t, 0, sizeof(t));
+    in_round = false;
+    second_hand_started = false;
+    idle_message = BET_PROMPT;
+}
+
+// The start menu and in-game menu. selected = -1 for none; info and message may be NULL
+void vga_menu_screen(const char *const items[], int count, int selected,
+                     const char *info, const char *message, bool can_go_back) {
+    vga_rect(0, 0, VGA_WIDTH, VGA_HEIGHT, COL_TABLE);
+    vga_centered(VGA_WIDTH / 2, 14, "BLACKJACK", COL_YELLOW, 3);
+    if (info) {
+        vga_centered(VGA_WIDTH / 2, 43, info, COL_WHITE, 1);
+    }
+    for (int i = 0; i < count; i++) {
+        bool on = (i == selected);
+        vga_rect(40, 58 + i * 32, 240, 24, on ? COL_YELLOW : COL_BLACK);
+        vga_centered(VGA_WIDTH / 2, 63 + i * 32, items[i], on ? COL_BLACK : COL_WHITE, 2);
+    }
+    if (message) {
+        vga_centered(VGA_WIDTH / 2, 192, message, COL_YELLOW, 2);
+    }
+    if (count > 0) {
+        vga_centered(VGA_WIDTH / 2, 216, "UP/DOWN TO MOVE, PRESS TO PICK", COL_WHITE, 1);
+    }
+    if (can_go_back) {
+        vga_centered(VGA_WIDTH / 2, 228, "* GOES BACK", COL_WHITE, 1);
+    }
+    vga_swap();
+}
+
 // Call this every time round the game loop. It animates whatever changed since last time.
 void game_screen_update(void) {
-    static vga_table_t t;
-    static bool in_round = false;
-    static bool second_hand_started = false;
-    static const char *idle_message = "BET (MIN 5), THEN #";
     bool playing = (game_state == PLAYER_TURN || game_state == DEALER_TURN ||
                     game_state == ROUND_OVER);
 
     t.balance = balance;
     t.message = NULL;
     t.menu_count = 0;
+    t.menu_hint = (game_state == MAKE_BET && bet == 0) ||
+                  (game_state == PLAYER_TURN && player_choice == '\0');
 
     if (playing) {
         t.bet = bet;
@@ -602,7 +644,7 @@ void game_screen_update(void) {
         t.bet = bet;
         t.active_hand = -1;                               // no hand is being played now
         if (game_state == GAME_OVER) {
-            idle_message = (game_result == 1) ? "YOU WON THE GAME!" : "GAME OVER";
+            idle_message = (game_result == 1) ? "YOU WON! PRESS #" : "GAME OVER - PRESS #";
         } else {
             idle_message = (result == 1) ? "YOU WIN" : (result == -1) ? "DEALER WINS" : "PUSH";
         }
@@ -611,7 +653,7 @@ void game_screen_update(void) {
         t.bet = bet;
         if (bet > 0) {
             memset(t.hand, 0, sizeof(t.hand));
-            idle_message = "BET (MIN 5), THEN #";
+            idle_message = BET_PROMPT;
         }
         t.message = (bet > balance) ? "TOO HIGH: PRESS *" : idle_message;
     }

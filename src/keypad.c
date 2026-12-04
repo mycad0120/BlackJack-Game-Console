@@ -135,3 +135,7 @@ void keypad_init_timer() {
     timer_hw->alarm[1] = (uint32_t) target1;
 
 }
+
+bool key_waiting(void) {
+    return kev.head != kev.tail;
+}
