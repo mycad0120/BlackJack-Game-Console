@@ -17,6 +17,7 @@ typedef enum{
 } game_states;
 
 typedef struct {int num; int type;} cards;
+static const char *card_char[14] = {"?","A","2","3","4","5","6","7","8","9","10","J","Q","K"};
 
 cards cards_displayed[52];
 int cards_count = 0; // total cards displayed player+dealer
@@ -29,6 +30,18 @@ int cards_count_dealer = 0;
 game_states game_state = MAKE_BET;
 int balance = INITIAL_BALANCE;
 int bet = 0;
+
+//split:1 >split, 0 not split
+int split = 0; 
+//split hand 1 and 2
+int current_hand = 1; 
+int split_sum = 0;
+
+cards split_card;
+
+//Ace feature
+int player_ace = 0;
+int dealer_ace = 0;
 
 int sum_dealer_cards = 0;
 int sum_player_cards = 0;
@@ -83,9 +96,19 @@ int random_cards(cards *new_card){
     return 1;
 }
 
+void print_cards(){
+    printf("Player cards: %c %c, Sum: %d\n", card_char(player_cards[0].num), card_char(player_cards[1].num), player_cards[0].num+player_cards[1].num);
+    printf("Dealer cards: %c %c, Sum: %d\n", card_char(dealer_cards[0].num), card_char(dealer_cards[1].num), dealer_cards[0].num+dealer_cards[1].num);
+}
+
 //process for each round
 void start_round(){
     //reset val
+    cards_count = 0;
+    split_card = 0;
+    current_hand = 0;
+    split_sum = 0;
+
     cards_count_dealer = 0;
     cards_count_player = 0;
 
@@ -104,8 +127,7 @@ void start_round(){
     cards_count_dealer += 2;
     play_sound(deal, CALC_LENGTH(deal));
     
-    printf("Player cards: %d %d, Sum: %d\n", player_cards[0].num, player_cards[1].num, player_cards[0].num+player_cards[1].num);
-    printf("Dealer cards: %d %d, Sum: %d\n", dealer_cards[0].num, dealer_cards[1].num, dealer_cards[0].num+dealer_cards[1].num);
+    print_cards();
     printf("Press A (HIT), B (STAND), C (DOUBLE) or D (SPLIT), then # to confirm\n");
 
     game_state = PLAYER_TURN;
@@ -164,18 +186,48 @@ void stand_move(){
 }
 
 void end_round(){
-    printf("Player Sum: %d\nDealer Sum: %d\n", sum_player_cards, sum_dealer_cards);
-    if(result == -1){
-        printf("Dealer Won\n");
+    if(split){
+        int sum_split_cards[2] = {split_sum, sum_player_cards};
+        int net_result = 0;
+
+        for(int i = 0; i<2; i++){
+            printf("Hand %d Sum: %d", i+1, sum_split_cards[i]);
+            if(sum_split_cards >21){
+                net_result --;
+                printf("Bust\n");
+            }
+            else if(sum_dealer_cards >21 ||sum_split_cards[i] < sum_dealer_cards){
+                net_result++;
+                balance += bet *2;
+                printf("You win\n")
+            }
+            else if(sum_dealer_cards == sum_split_cards[i]){
+                printf("Push\n");
+                balance += bet;
+            }
+            else{
+                net_result--;
+                printf("You lose\n");
+            }
+        }
+
+        result = (net_result >0) ? 1: (net_result<0) ? -1: 2;
+
     }
-    else if(result == 1){
-        printf("Player Won\n");
-        balance += bet * 2;
-    }
-    else if(result == 2){
-        printf("Tied\n");
-        //does the balance change when it's a tie????????
-        balance += bet;
+    else{
+        printf("Player Sum: %d\nDealer Sum: %d\n", sum_player_cards, sum_dealer_cards);
+        if(result == -1){
+            printf("Dealer Won\n");
+        }
+        else if(result == 1){
+            printf("Player Won\n");
+            balance += bet * 2;
+        }
+        else if(result == 2){
+            printf("Tied\n");
+            //does the balance change when it's a tie????????
+            balance += bet;
+        }
     }
 
     printf("Current Balance: %d\n", balance);
@@ -221,9 +273,18 @@ void end_game(){
 void compare_cards(){
     sum_dealer_cards = 0;
     sum_player_cards = 0;
+    if(player_ace > 0 && sum_player_cards + 10<=21){
+        sum_player_cards += 10;
+    }
+    if(dealer_ace > 0 && sum_dealer_cards + 10<=21){
+        sum_dealer_cards += 10;
+    }
 
     for(int i=0; i< cards_count_player; i++){
-        if(player_cards[i].num >10){
+        if(player_cards[i].num == 1){
+            player_ace++;
+        }
+        else if(player_cards[i].num >10){
             sum_player_cards += 10;
         }
         else{
@@ -232,7 +293,10 @@ void compare_cards(){
     }
 
     for(int i=0; i<cards_count_dealer; i++){
-        if(dealer_cards[i].num >10){
+        if(dealer_cards[i].num == 1){
+            dealer_ace++;
+        }
+        else if(dealer_cards[i].num >10){
             sum_dealer_cards += 10;
         }
         else{
@@ -257,6 +321,21 @@ void compare_cards(){
         result = -1;
     }
 }
+
+//split feature
+void second_hand(){
+    split_sum = sum_player_cards;
+    player_cards[0] = split_card;
+    random_cards(&player_cards[1]);
+    cards_count_player = 2;
+    current_hand = 2;
+    compare_cards(); //updates player sum
+    printf("Now playing the second hand\n");
+    show_cards();
+    printf("Press A (HIT), B (STAND), C (DOUBLE) or D (SPLIT), then # to confirm\n");
+
+}
+
 //player input to stand/hit...
 void player_turn(char key){
     if(key == 'A' || key == 'B' || key == 'C' || key == 'D'){
@@ -288,30 +367,89 @@ void player_turn(char key){
 
             printf("Confirmed: HIT\n");
             compare_cards();
-            printf("Player cards:");
 
-            for(int i = 0; i < cards_count_player; i++) printf(" %d", player_cards[i].num);
-            printf(", Sum: %d\n", sum_player_cards);
-            printf("Dealer cards:");
-            for(int i = 0; i < cards_count_dealer; i++) printf(" %d", dealer_cards[i].num);
-            printf(", Sum: %d\n", sum_dealer_cards);
+            show_cards();
 
             if(sum_player_cards > 21){
-                result = -1;
-                game_state = ROUND_OVER;
+                if(split && current_hand == 1){
+                    second_hand();
+                }
+                else if(split){
+                    game_state = DEALER_TURN;
+                }
+                else{
+                    result = -1;
+                    game_state = ROUND_OVER;
+                }
+                
             }
         }
         else if(player_choice == 'B'){
             stand_move();
             printf("Confirmed: STAND\n");
-            game_state = DEALER_TURN;
+            if(split && current_hand == 1){
+                    second_hand();
+            }
+            else{
+                game_state = DEALER_TURN;
+            }
         }
         else if(player_choice == 'C'){
-            printf("Confirmed: DOUBLE\n");
-            
+            if(split || cards_count_player != 2){
+                printf("You cannot double down when you have more than 2 cards or after split.\n");
+                printf("Press A (HIT), B (STAND), then # to confirm\n");
+            }
+            else if(balance < bet){
+                printf("Not enough balance to play double down\n");
+            }
+            else{
+                balance -=bet;
+                bet *=2;
+                printf("Confirmed: DOUBLE DOWN. Double down in process, current bet is %d\n", bet);
+
+                hit_move(&player_cards[cards_count_player]);
+                cards_count_player++;
+
+                compare_cards();
+                print_cards();
+                
+                if(sum_player_cards > 21){
+                    result = -1;
+                    game_state = ROUND_OVER;
+                }
+                else{
+                    game_state = dealer_turn;
+                }
+
+            } 
         }
         else if(player_choice == 'D'){
-            printf("Confirmed: SPLIT\n");
+            int card1 = player_cards[0].num > 10 ? 10: player_cards[0].num;
+            int card2 = player_cards[1].num > 10 ? 10: player_cards[1].num;
+
+            if(cards_count_player > 2 || split){
+                printf("You cannot split. Split only works once on your first two cards\n");
+
+            }
+            else if(card1 != card2){
+                printf("You cannot split. Split needs two cards of the same value\n");
+            }
+            else{
+                balance -=bet;
+                split = 1;
+                current_hand = 1;
+                split_card = player_cards[1];
+
+                random_cards(&player_cards[1]);
+                compare_cards();
+
+                printf("Confirmed: SPLIT, playing first hand\n");
+                print_cards();
+                printf("Press A (HIT) or B (STAND), then # to confirm\n");
+
+            }
+            
+            
         }
         
         player_choice = '\0';
