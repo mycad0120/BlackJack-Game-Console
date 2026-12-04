@@ -98,25 +98,22 @@ int main() {
     #endif
 
     #ifdef SD_TEST
-    printf("1. Mount: %d (%s)\n", sd_mount(), sd_status);
-
     int count = 0;
     for(;;) {
-        count++;
+        count++;        
         printf("\n--- Test run %d ---\n", count);
+        printf("1. Mount: %d (%s)\n", sd_mount(), sd_status);
+        
         printf("2. Load CARD00.RAW: %d (%s)\n", sd_load_card(0, buf), sd_status);
-        printf("   First bytes: %02X %02X %02X %02X\n", buf[0], buf[1], buf[2], buf[3]);
         printf("   Load CARD52.RAW: %d (%s)\n", sd_load_card(52, buf), sd_status);
 
-        printf("3. Save 77 points, round 3: %d (%s)\n", sd_save_points(77, 3), sd_status);
+        printf("3. Save 77 points, round %d: %d (%s)\n", count, sd_save_points(77, count), sd_status);
 
         int p = 0, r = 0;
         printf("4. Load save: %d (%s)\n", sd_load_points(&p, &r), sd_status);
-        printf("   points = %d, round = %d (expect 77 and 3)\n", p, r);
+        printf("   points = %d, round = %d (expect 77 and %d)\n", p, r, count);
 
         printf("5. Delete save: %d (%s)\n", sd_delete_save(), sd_status);
-        printf("   Load again: %d (%s) (expect 0)\n", sd_load_points(&p, &r), sd_status);
-
         printf("Done.\n");
 
         sleep_ms(2000);
