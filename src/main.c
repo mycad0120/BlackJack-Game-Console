@@ -151,6 +151,10 @@ int main() {
 
             case GAME_OVER:
                 end_game();
+                while(true){
+                    sound_update();
+                    tight_loop_contents();
+                }
                 break;
         }
     }

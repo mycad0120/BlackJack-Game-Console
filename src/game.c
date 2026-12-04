@@ -58,6 +58,7 @@ void init_game(){
     printf("\n========================================\n");
     printf("               NEW GAME\n");
     printf("========================================\n");
+    play_sound(blackjack, CALC_LENGTH(blackjack));
     printf("Game Start\n");
     
     printf("Initial Balance: %d ", INITIAL_BALANCE);
@@ -188,8 +189,6 @@ void hit_move(cards * new){
 // stand
 void stand_move(){
 //reveal the dealer's other cards, display, TO DO
-//add sound effects
-    play_sound(stand, CALC_LENGTH(stand));
     
     
 }
@@ -280,8 +279,8 @@ void end_game(){
     else if(game_result == -1){
         printf("You lost the game!\n");
     }
-    game_result = 0;
-    init_game();
+    //game_result = 0;
+    //init_game();
 }
 
 void compare_cards(){
@@ -326,6 +325,7 @@ void compare_cards(){
 
     if(sum_player_cards > 21){
         result = -1;
+        
     }
     else if(sum_dealer_cards > 21){
         result = 1;
@@ -407,7 +407,7 @@ void player_turn(char key){
             }
         }
         else if(player_choice == 'B'){
-            stand_move();
+            play_sound(stand, CALC_LENGTH(stand));
             printf("Confirmed: STAND\n");
             if(split && current_hand == 1){
                     second_hand();
